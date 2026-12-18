@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>توافق ارزیاب‌ها | StutterPilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#162e42;font:16px/1.95 Tahoma,Arial,sans-serif}main{max-width:940px;margin:auto;padding:24px}h1,h2,p{margin:0 0 10px}h1{font-size:25px}h2{font-size:19px}header,section{background:white;padding:24px;border-radius:12px;margin-bottom:18px}header{background:#133249;color:white}small{color:#97e4d8;letter-spacing:.07em}.key{color:#075a55;background:#e5f4ef;padding:10px;border-radius:6px}textarea{direction:ltr;font:15px/1.65 monospace;display:block;width:100%;min-height:142px;margin:14px 0;border:1px solid #adc4c4;padding:8px}button,select{font:inherit;padding:5px 14px;border-radius:7px;border:1px solid #aac1c3;color:#163449;background:white;margin:4px}button{cursor:pointer}#go{background:#09695c;color:white}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:center}th,td{padding:6px;border-bottom:1px solid #d2dddf;white-space:nowrap}td:first-child,th:first-child{text-align:right}.scroll{overflow:auto}#message{color:#8f3523}svg{width:100%;direction:ltr}#summary{margin:12px 0}#plots{display:grid;grid-template-columns:1fr 1fr;gap:10px}li{margin-bottom:4px}footer{font-size:14px;color:#365867}@media(max-width:690px){main{padding:9px}section,header{padding:14px}#plots{display:block}}@media print{#entry,button,select{display:none}main{padding:0}header{color:black;background:white}section{break-inside:avoid}}
+</style></head><body><main><header><small dir="ltr">STUTTERPILOT V3 • LOCAL ONLY</small><h1>توافق دو ارزیاب در درصد هجاهای لکنتی</h1><p>محاسبه در همین مرورگر انجام می‌شود. این صفحه داده‌ای به اینترنت نمی‌فرستد. فایل را در محیط مجاز و به‌صورت آفلاین باز کنید.</p></header>
+<section id="entry"><h2>ورود شمارش‌ها از اکسل</h2><ol>
+<li>برای هر فرد فقط یک نمونهٔ از پیش انتخاب‌شده وارد کنید. هر دو ارزیاب باید همان بازهٔ گفتار را با دستورالعمل یکسان ارزیابی کرده باشند.</li>
+<li>در اکسل چهار ستون پشت سر هم و بدون عنوان آماده کنید. از چپ به راست، تعداد هجاهای لکنتی ارزیاب اول، تعداد کل هجاهای ارزیاب اول، تعداد هجاهای لکنتی ارزیاب دوم، تعداد کل هجاهای ارزیاب دوم.</li>
+<li>اگر پیش‌بینی مستقل درصد هجاهای لکنتی برای همین افراد دارید، آن را به عنوان ستون پنجم در مقیاس صفر تا صد اضافه کنید. عدد ۵ یعنی پنج درصد. نام، شناسه و مشخصات افراد را وارد نکنید.</li></ol>
+<div class="key">مدل عمومی فقط امتیاز کلیپ می‌دهد. درصد کلیپ‌های علامت‌خورده، امتیاز خام یا نظر یکی از ارزیاب‌ها را به‌عنوان پیش‌بینی مدل در ستون پنجم وارد نکنید. اگر فقط شمارش دارید، چهار ستون کافی است.</div>
+<textarea aria-label="چهار یا پنج ستون عددی" spellcheck="false" autocomplete="off" id="rows" placeholder="stuttered_1    total_1    stuttered_2    total_2    [model_pct_ss]"></textarea>
+<button id="go">محاسبه</button><button id="clear">پاک کردن</button><button id="print">چاپ گزارش</button><div id="message" role="status"></div></section>
+<section id="output" hidden><h2 id="summary"></h2><div class="scroll"><table><thead><tr><th>مقایسه</th><th dir="ltr">ICC(A,1)</th><th>سوگیری</th><th>حد پایین</th><th>حد بالا</th><th>میانگین خطای مطلق</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p>تفاوت برابر مقدار اول منهای مقدار دوم در هر ردیف است. همهٔ مقادیر به‌جز ICC بر حسب واحد درصدند. حدود توافق از میانگین اختلاف به اضافه و منهای ۱٫۹۶ انحراف معیار نمونه‌ای محاسبه شده‌اند.</p>
+<select id="choice" aria-label="مقایسه"></select><p id="subtitle"></p><div id="plots"></div></section>
+<footer>ضریب توافق مطلق برای یک اندازه‌گیری با مدل دوطرفه محاسبه می‌شود. در حالت بدون تغییرپذیری ممکن است ضریب قابل محاسبه نباشد. حداقل سه فرد تنها برای اجرای محاسبه است. برای فاصله‌های اطمینان بازنمونه‌گیری و بررسی کامل از برنامهٔ clinical.py استفاده کنید. این ابزار پژوهشی است.</footer></main>
+<script>
+const $=k=>document.getElementById(k),mean=a=>a.reduce((x,y)=>x+y,0)/a.length,variance=a=>{let m=mean(a);return a.map(x=>(x-m)**2).reduce((x,y)=>x+y,0)/(a.length-1)},fmt=x=>Number.isFinite(x)?x.toFixed(3):'—';
+let groups=[];
+function measures(x,y){
+ const d=x.map((n,i)=>y[i]-n),mid=x.map((n,i)=>(y[i]+n)/2),a=2*variance(mid),e=variance(d)/2,c=x.length*mean(d)**2/2,b=mean(d),r=1.96*Math.sqrt(variance(d)),den=a+e+2*(c-e)/x.length;
+ return [den>1e-12?(a-e)/den:NaN,b,b-r,b+r,mean(d.map(Math.abs))]}
+function plot(i){
+ const [title,x,y]=groups[i], [icc,b,lo,hi]=measures(x,y);
+ $('subtitle').textContent=title;
+ function graph(ba){
+ let q=ba?x.map((v,j)=>(v+y[j])/2):x,p=ba?x.map((v,j)=>y[j]-v):y;
+ const upper=Math.max(...x,...y,1)*1.12,db=Math.max(...p.map(Math.abs),Math.abs(lo),Math.abs(hi),1)*1.15,
+ max=ba?db:upper,min=ba?-db:0,X=v=>52+300*v/upper,Y=v=>256-210*(v-min)/(max-min);
+ let s='<svg viewBox="0 0 380 304" xmlns="http://www.w3.org/2000/svg" style="font:12px sans-serif"><text x="50" y="22" fill="#15344d">'+(ba?'Difference (pp)':'First measure (%)')+'</text>';
+ for(let j=0;j<5;j++){let yy=min+(max-min)*j/4,xx=upper*j/4;s+='<path stroke="#d8e6e8" d="M52 '+Y(yy)+'H352 M'+X(xx)+' 46 V256"/><text text-anchor="end" x="46" y="'+(Y(yy)+4)+'">'+yy.toFixed(1)+'</text><text x="'+X(xx)+'" text-anchor="middle" y="274">'+xx.toFixed(1)+'</text>'}
+ if(ba){for(let v of [lo,b,hi])s+='<path d="M52 '+Y(v)+'H352" stroke="'+(v===b?'#103149':'#ad4a2a')+'" stroke-width="2" stroke-dasharray="'+(v===b?'none':'6,4')+'"/>'}
+ else s+='<path d="M52 256L352 46" stroke="#a14c27" stroke-dasharray="5,4"/>';
+ q.forEach((v,j)=>{s+='<circle cx="'+X(v)+'" cy="'+Y(p[j])+'" r="4" fill="#067867" fill-opacity=".7"/>'});
+ return s+'<text text-anchor="middle" x="200" y="296">'+(ba?'Pair mean (%)':'Second measure (%)')+'</text></svg>'}
+ $('plots').innerHTML=graph(false)+graph(true)}
+function clearOutput(){groups=[];$('output').hidden=true;$('stats').textContent='';$('plots').textContent='';$('choice').textContent='';$('message').textContent='';$('summary').textContent='';$('subtitle').textContent=''}
+$('rows').oninput=clearOutput;
+$('go').onclick=()=>{clearOutput();try{
+let lines=$('rows').value.trim().replace(/[۰-۹]/g,s=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(s)).replace(/[٠-٩]/g,s=>'٠١٢٣٤٥٦٧٨٩'.indexOf(s)).replace(/٫/g,'.').split(/\r?\n/),x=[],y=[],p=[],k;
+if(lines.length<3)throw Error('حداقل سه ردیف وارد کنید.');
+lines.forEach((s,i)=>{let a=s.trim().split(/[\t,]/);if(a.length===1)a=s.trim().split(/ +/);if(!i)k=a.length;
+if(![4,5].includes(k)||a.length!==k||a.some(v=>!/^\d+(\.\d+)?$/.test(v.trim())))throw Error('تعداد ستون‌ها یا اعداد را در ردیف '+(i+1)+' بررسی کنید.');
+let [u,v,w,z,q]=a.map(Number);
+if(![u,v,w,z].every(Number.isSafeInteger)||v<1||z<1||u>v||w>z||q>100)throw Error('شمارش‌ها یا درصد ردیف '+(i+1)+' معتبر نیست.');
+x.push(100*u/v);y.push(100*w/z);if(k===5)p.push(q)});
+groups=[['ارزیاب دوم در برابر اول',x,y]];if(p.length)groups.push(['مدل در برابر ارزیاب اول',x,p],['مدل در برابر ارزیاب دوم',y,p]);
+$('stats').innerHTML=groups.map(([label,a,b])=>'<tr><td>'+label+'</td>'+measures(a,b).map(v=>'<td dir="ltr">'+fmt(v)+'</td>').join('')+'</tr>').join('');
+$('summary').textContent=lines.length+' نمونهٔ جفت‌شده';$('choice').innerHTML=groups.map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join('');$('output').hidden=false;plot(0)
+}catch(e){$('message').textContent=e.message}};
+$('choice').onchange=()=>plot(Number($('choice').value));$('clear').onclick=()=>{$('rows').value='';clearOutput()};$('print').onclick=()=>window.print();
+</script></body></html>
