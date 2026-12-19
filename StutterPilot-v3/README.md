@@ -1,5 +1,54 @@
 # StutterPilot v3
 
+[**Open the interactive speech lab**](https://stutterpilot-speech.affectionateglass16.chatgpt.site) · [Whisper audit](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#audit) · [Performance](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#results) · [Downloads](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#library)
+
+**How much disfluency survives transcription?** Listen to an English sample, move between three-second windows, and compare the script with the output of Whisper Base. You can also review your own non-sensitive audio locally in a compatible browser.
+
+[Report · PDF](docs/StutterPilot_Report.pdf) · [Results · JSON](results/StutterPilot_results.json) · [SHA-256](results/SHA256SUMS) · [Model card](MODEL_CARD.md) · [Protocol](PLAN.md) · [Web code](web/)
+
+## December 2026 research release
+
+| Held-out result | Estimate | 95% interval |
+|---|---:|---:|
+| WavLM Base+ macro-F1 | 0.515 | 0.467–0.565 |
+| WavLM Base+ macro average precision | 0.500 | 0.463–0.562 |
+| Prespecified guest ICC(A,1), mean calibrated score | 0.653 | 0.469–0.796 |
+| Secondary guest ICC(A,1), percentage of flagged clips | 0.688 | 0.492–0.804 |
+
+The five-event detector used 4,202 training and 295 development clips. The original test contained 668 clips from 59 episodes. The secondary analysis uses its saved predictions, with no detector retuning. Thresholded guest rates count any of the first four events, excluding interjection alone. The comparison covers 40 inferred guests with at least eight clips. Differences range widely and cannot establish individual clinical validity.
+
+![Thresholded guest agreement and limits of agreement](docs/Figure_1_Agreement.png)
+
+The original test included predict-all and final-layer baselines. Added later, MFCC logistic regression reached 0.213 macro-F1 and a frozen wav2vec 2.0 probe reached 0.193. The latter used only 400 training and 120 development clips, so it cannot support a matched encoder comparison. Per-label metrics, metadata groups, human vote comparisons and bootstrap intervals are in the JSON.
+
+## Paired Whisper audit
+
+Both multilingual models transcribed the same 196 distinct three-second clips with greedy English decoding. A fixed hash sampled 100 eligible clips per category, with four overlaps. Every optimal alignment required deleting a full repeated copy in 49% (Base) and 52% (Small). For a filler, estimates were 61% and 64%. Both paired difference intervals included zero. A missing exact pattern can also reflect substitution. These are rates for one selected target per clip and category. They do not measure all words in conversational speech.
+
+![Deletion and pattern absence with uncertainty](docs/Figure_2_Whisper.png)
+
+## Reproduce this release
+
+Use Linux, Python 3.12, FFmpeg and a fresh directory. Allow space for source podcasts and multiple checkpoints. Set up the environment once.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch==2.6.0+cpu --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r extension_requirements.txt
+```
+
+Run the complete pipeline with one command.
+
+```bash
+python run_release.py
+```
+
+The wrapper runs the original protocol once, fits the two additional probes separately, runs the paired audit and creates the aggregate snapshot and both figures in local_data/extension. Verify the distributed JSON with `(cd results && sha256sum -c SHA256SUMS)`. The checksum identifies the published artifact. Fresh computations may vary slightly by hardware and upstream availability. Keep local files private. Check the source and environment details below before starting. The same marker prevents reopening a test run.
+
+## Original V3 evaluation and Tiny audit
+
+
 **Can a speech model estimate how often listeners flag disfluencies in short English podcast clips?** We tested a frozen WavLM encoder with trainable layer weights and measured which disfluencies survived a separate Whisper transcription step.
 
 [Two-page technical report](docs/StutterPilot_v3_Report.pdf) · [Model card](MODEL_CARD.md) · [Analysis plan](PLAN.md) · [Future clinical protocol](docs/clinical.md)

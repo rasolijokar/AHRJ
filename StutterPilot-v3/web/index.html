@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>StutterPilot · Speech explorer</title><meta name="description" content="Listen to English speech, check time-coded disfluency flags and compare transcripts with Whisper. An open research pilot by Amir Hossein Rasoli Jokar.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="studio.css"></head>
+<body><header><div class="bar"><a href="#lab" class="logo"><img src="logo.svg" alt="">StutterPilot</a>
+<nav><a href="#lab">Speech lab</a><a href="#audit">Whisper audit</a><a href="#results">Performance</a><a href="#library">Downloads</a></nav>
+<a class="git" href="https://github.com/rasolijokar/AHRJ/tree/main/StutterPilot-v3" target="_blank" rel="noopener"><i data-i="code"></i>GitHub</a></div></header>
+<main>
+<section id="lab">
+<div class="top"><div><h1>Speech explorer</h1><p>Listen to English speech and review possible disfluencies in three-second windows.</p></div>
+<div class="row"><button id="sample" hidden>Load sample</button><button id="pick" class="primary"><i data-i="upload"></i>Choose audio</button></div></div>
+<div class="panel player">
+<div class="row between"><div class="row"><div class="tile"><i data-i="wave"></i></div><div><h3 id="title">On the way to the station</h3><span class="meta" id="detail">Synthetic sample · English · 15 seconds</span></div></div>
+<div class="row"><button id="export" class="light"><i data-i="down"></i>Export</button></div></div>
+<div id="wavebox"><div id="wave" tabindex="0" aria-label="Seek through audio" role="slider" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0"><canvas id="signal"></canvas><div id="needle"></div></div><div id="ticks"></div></div>
+<audio id="audio" preload="auto"></audio>
+<div class="transport"><div class="row controls"><button id="back" aria-label="Previous window"><i data-i="prev"></i></button><button class="primary" id="play" aria-label="Play"><i data-i="play"></i></button><button id="next" aria-label="Next window"><i data-i="next"></i></button><span id="clock" class="mono">00:00 / 00:15</span></div>
+<div class="row"><button id="loop" aria-pressed="false" title="Loop selected window"><i data-i="loop"></i>Loop</button><select aria-label="Playback speed" id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></div></div>
+<div class="status" id="status" hidden role="status"></div>
+</div>
+<div class="split">
+<div class="panel"><div class="row between cardhead"><h2>Transcript</h2><div class="tabs"><button id="marked" aria-pressed="true">Annotated</button><button id="plain" aria-pressed="false">Whisper</button></div></div>
+<div id="lines"></div>
+<div class="panelnote" id="lineNote"></div></div>
+<div class="panel"><div class="row between cardhead"><h2>Detected events</h2><span class="count" id="count"></span></div>
+<div id="events"></div>
+<div class="row between scorehead"><h3>Window scores</h3><span id="range" class="mono"></span></div><div id="scores"></div>
+<div class="panelnote">The vertical line marks each decision threshold. Scores are model outputs, not probabilities of a diagnosis.</div>
+</div></div>
+<div class="panel pad"><div class="row between"><h2>What changed in the transcript?</h2><a href="#audit">Whisper audit ↗</a></div><div id="changes"></div><p class="meta">Highlights show reference words missing from a word-by-word comparison. Substitutions can also cause differences. Listen before deciding what was omitted.</p></div>
+<details class="panel explain"><summary>How to read the annotations</summary><div class="desc">A flag applies to a full three-second window. It cannot locate a specific word or tell you how long a block lasted. You can select any transcript row to replay it. The draft comes from Whisper Base. On the sample, the reference is the original synthetic script. With your own audio, use Edit to add what you heard. Exports keep your edits separate from the original draft.</div><div id="guide"></div></details>
+</section>
+<section id="audit" hidden><div class="top"><div><h1>What did Whisper miss?</h1><p>Compare spoken repetitions and fillers with the words that reached the transcript.</p></div></div>
+<div id="auditContent"></div></section>
+<section id="results" hidden><div class="top"><div><h1>How well does it work?</h1><p>English podcast speech · 668 held-out clips · 59 episodes · 55 inferred guests</p></div></div><div id="resultContent"></div></section>
+<section id="library" hidden><div class="top"><div><h1>Research downloads</h1><p>Amir Hossein Rasoli Jokar · StutterPilot research pilot · December 2026</p></div></div><div id="files"></div></section>
+<footer><span>StutterPilot · Amir Hossein Rasoli Jokar</span><span>Research use only · No diagnosis or severity rating</span><a href="#library">Methods &amp; sources</a></footer>
+</main>
+<dialog id="upload"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Analyze English speech</h2><p>Select a 3–60 second recording you have permission to use. A single clear speaker works best. Please leave patient recordings out of this public demo.</p>
+<label class="drop" id="drop"><i data-i="upload"></i><b id="filename">Choose a file or drop it here</b><span>WAV, MP3 or browser-supported audio · up to 25 MB</span><input id="file" type="file" accept="audio/*"></label>
+<button id="useExample">Select the 15 s sample for a fresh run</button><p class="meta">Audio stays in this browser. The first analysis downloads about 668 MB of public model weights from Hugging Face. Use a recent desktop browser. The app may cache weights, never your recording. Any final partial window plays without a prediction.</p>
+<details class="meta"><summary>Use weights already on this computer</summary><p>If automatic downloads fail, save both official files and select them here. Only files matching the research checksums will run.</p><label><a href="https://huggingface.co/microsoft/wavlm-base-plus/resolve/main/pytorch_model.bin" target="_blank" rel="noreferrer">WavLM Base+ · 378 MB</a><br><input type="file" id="weights0"></label><br><label><a href="https://huggingface.co/openai/whisper-base/resolve/main/model.safetensors" target="_blank" rel="noreferrer">Whisper Base · 290 MB</a><br><input type="file" id="weights1"></label></details><div role="alert" id="problem"></div><div class="row between"><button id="cancel">Cancel</button><button id="start" class="primary" disabled>Run analysis</button></div></dialog>
+<dialog id="save"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Export your review</h2><p>Download the selected recording’s results without its audio.</p><button id="asText">Annotated transcript (.txt)</button> <button id="asJson">All windows (.json)</button></dialog>
+<dialog id="edit"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Edit reference text</h2><p>Transcribe this window as you heard it. Keep repetitions and fillers. The automatic draft will stay unchanged.</p><textarea id="refText" rows="4" maxlength="1000" aria-label="Your transcript"></textarea><button class="primary" id="apply">Apply edit</button></dialog>
+<script src="studio.js" defer></script></body></html>

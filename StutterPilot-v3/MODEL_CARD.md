@@ -1,5 +1,12 @@
 # Model card and data statement
 
+## Interactive research release
+
+The detector is the sealed English V3 model described below. The public explorer presents potential events for complete three-second windows and editable Whisper Base drafts. A flag does not identify an exact syllable or event boundary. Users can compare a manually supplied reference with the draft. A mismatch may reflect substitution. No private recording is needed. The built-in example is synthetic.
+
+The additional thresholded rate analysis, MFCC model, limited wav2vec 2.0 probe and paired Whisper Base/Small audit are secondary. See [methods and intervals](docs/StutterPilot_Report.pdf) and the [results file](results/StutterPilot_results.json). The data have no independent clinician-rated syllable reference. Avoid diagnostic, severity, employment or individual screening decisions. Computation was on CPU. Browser inference uses ONNX Runtime Web.
+
+
 **StutterPilot v3 · 18 December 2026 · English podcast research**
 
 Use this model to prioritize short speech windows for manual review. It can miss events and raise false alarms. It has no established clinical threshold for diagnosis, treatment decisions, severity, or percent syllables stuttered. A person’s lived experience cannot be inferred from these scores.
