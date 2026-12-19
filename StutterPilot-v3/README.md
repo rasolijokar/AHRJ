@@ -1,14 +1,20 @@
 # StutterPilot v3
 
-[**Open the interactive speech lab**](https://stutterpilot-speech.affectionateglass16.chatgpt.site) · [Whisper audit](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#audit) · [Performance](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#results) · [Downloads](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#library)
+[**Open the interactive speech lab**](https://stutterpilot-speech.affectionateglass16.chatgpt.site) · [What AI Misses](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#audit) · [Model Validation](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#results) · [Downloads](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#library)
 
-**How much disfluency survives transcription?** Listen to an English sample, move between three-second windows, and compare the script with the output of Whisper Base. You can also review your own non-sensitive audio locally in a compatible browser.
+**How much disfluency survives transcription?** Listen to an English sample, move between three-second windows, and compare the StutterPilot ASR draft with the unadapted baseline and the reference. You can also review your own non-sensitive audio locally in a compatible browser.
 
 [Report · PDF](docs/StutterPilot_Report.pdf) · [Results · JSON](results/StutterPilot_results.json) · [SHA-256](results/SHA256SUMS) · [Model card](MODEL_CARD.md) · [Protocol](PLAN.md) · [Web code](web/)
 
 [Listening challenge](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#challenge) · [Session tracker](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#tracker) · [Lab guide](docs/Lab_guide.pdf) · [Offline study kit](https://stutterpilot-speech.affectionateglass16.chatgpt.site/StutterPilot_StudyKit.zip)
 
 Try ten selected podcast windows before revealing the detector and majority labels. In the lab, record a short English sample, inspect pitch and level, or mute a 300 ms slice to see how the detector responds. Session summaries stay in the browser until exported. A separate comparison on 100 additional episodes gave inconclusive evidence of an overall gain with V4 and more false block alarms. The interactive lab still uses V3. The episode comparison does not establish external clinical validity.
+
+## StutterPilot ASR pilot
+
+We trained a 16,912-parameter decoder adapter on 555 English clips with literal transcripts. On 64 held-out clips, StutterPilot retained the target repetition in 5 of 14 clips and um/uh in 6 of 9. Unadapted Whisper Base retained 1 of 14 and 0 of 9. Word error rates were 27.3% and 37.3%, respectively. The paired interval for the difference included zero. These are exploratory findings on previously studied material.
+
+[Methods, learned weights and results](verbatim/) · [Interactive comparison](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#audit). With the environment below, run `python verbatim/run.py` from this directory to reproduce the ASR pilot separately. The original V3 detector results remain unchanged.
 
 ## December 2026 research release
 
@@ -42,7 +48,7 @@ python -m pip install torch==2.6.0+cpu --index-url https://download.pytorch.org/
 python -m pip install -r extension_requirements.txt
 ```
 
-Run the complete pipeline with one command.
+Run the original V3 pipeline with one command.
 
 ```bash
 python run_release.py

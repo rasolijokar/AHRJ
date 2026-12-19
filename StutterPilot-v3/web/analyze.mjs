@@ -46,14 +46,19 @@ self.onmessage=async e=>{
  for(let i=0;i<count;i++){
    if(rows[i].silent)continue;
    status('Drafting transcript · '+(i+1)+' of '+count);
-   const {kv}=await encoder.run(feed(i));let ids=[50258,50259,50359,50363];
+   const {kv}=await encoder.run(feed(i));
+   for(const setting of [1,0]){
+   let adapt=new ort.Tensor('float32',Float32Array.of(setting),[1]);let ids=[50258,50259,50359,50363];
    for(let j=0;j<48;j++){
-     const {scores}=await decoder.run({tokens:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[ids.length]),kv});
+     const {scores}=await decoder.run({tokens:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[ids.length]),kv,adapt});
      let v=scores.data;for(let q of skip)v[q]=-Infinity;if(j===0)v[220]=v[50257]=-Infinity;
      let best=0;for(let k=1;k<v.length;k++)if(v[k]>v[best])best=k;
      scores.dispose();if(best>=50257)break;ids.push(best)
    }
-   kv.dispose();rows[i].text=ids.slice(4).map(k=>lex[k]).join('').trim();postMessage({partial:{index:i,text:rows[i].text}})
+   rows[i][setting?'pilot':'text']=ids.slice(4).map(k=>lex[k]).join('').trim();
+   adapt.dispose();postMessage({partial:{index:i,text:rows[i].text,pilot:rows[i].pilot}})
+   }
+   kv.dispose()
  }
  await encoder.release();await decoder.release();postMessage({rows})
  }catch(err){postMessage({error:err.message||'Analysis could not finish.'})}

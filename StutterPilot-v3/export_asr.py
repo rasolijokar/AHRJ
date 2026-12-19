@@ -27,6 +27,10 @@ class Decoder(nn.Module):
     def __init__(self):
         super().__init__()
         self.dec=net.model.decoder
+        from safetensors.torch import load_file
+        path=Path(__file__).with_name('verbatim')/'adapter.safetensors'
+        state=load_file(path)
+        for k,v in state.items():self.register_buffer(k.replace('.','_'),v)
     def attend(self,a,x,key=None,mask=None):
         def heads(v):return v.reshape(-1,8,64).transpose(0,1)
         q=heads(a.q_proj(x))*.125
@@ -34,7 +38,7 @@ class Decoder(nn.Module):
         w=q@heads(k).transpose(1,2)
         if mask is not None:w=w+mask
         return a.out_proj((torch.softmax(w,-1)@heads(v)).transpose(0,1).reshape(-1,512))
-    def forward(self,tokens,kv):
+    def forward(self,tokens,kv,adapt):
         n=tokens.shape[0]
         x=self.dec.embed_tokens(tokens)+self.dec.embed_positions.weight[:n]
         mask=torch.triu(torch.full((n,n),-1e4),1)
@@ -42,7 +46,10 @@ class Decoder(nn.Module):
             x=x+self.attend(l.self_attn,l.self_attn_layer_norm(x),mask=mask)
             x=x+self.attend(l.encoder_attn,l.encoder_attn_layer_norm(x),kv[i])
             x=x+l.fc2(torch.nn.functional.gelu(l.fc1(l.final_layer_norm(x))))
-        return self.dec.layer_norm(x[-1])@self.dec.embed_tokens.weight.T
+        h=self.dec.layer_norm(x[-1])
+        a=torch.nn.functional.linear((h/4).tanh(),self.down_weight,self.down_bias).tanh()
+        delta=4*torch.nn.functional.linear(a,self.up_weight,self.up_bias)
+        return (h+adapt*delta)@self.dec.embed_tokens.weight.T
 src=root/'model.safetensors'
 idx={}
 with src.open('rb') as f:
@@ -51,7 +58,7 @@ with src.open('rb') as f:
         if 'data_offsets' not in r:continue
         a,b=r['data_offsets'];f.seek(8+n+a)
         idx[hashlib.sha256(f.read(b-a)).digest()]=8+n+a
-for name,m,x,ins,outs,dyn in [('listen',Encoder(),(torch.randn(1,48000),),['audio'],['kv'],{}),('decode',Decoder(),(torch.LongTensor([50258,50259,50359,50363]),torch.randn(6,2,1500,512)),['tokens','kv'],['scores'],{'tokens':{0:'length'}})]:
+for name,m,x,ins,outs,dyn in [('listen',Encoder(),(torch.randn(1,48000),),['audio'],['kv'],{}),('decode',Decoder(),(torch.LongTensor([50258,50259,50359,50363]),torch.randn(6,2,1500,512),torch.ones(1)),['tokens','kv','adapt'],['scores'],{'tokens':{0:'length'}})]:
     p=dest/(name+'.onnx')
     torch.onnx.export(m.eval(),x,p,opset_version=17,input_names=ins,output_names=outs,dynamic_axes=dyn,do_constant_folding=False)
     graph=onnx.load(p)

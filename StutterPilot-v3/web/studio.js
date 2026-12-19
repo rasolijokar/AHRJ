@@ -51,20 +51,27 @@ function compareText(r){
  return s.join(' ')
 }
 function show(){
- const pairs=rows.flatMap((r,i)=>r.ref?[[('<button class="mono" data-go="'+i+'">'+range(i)+'</button>'),compareText(r),safe(r.text)||'—']]:[]);
- $('changes').innerHTML=pairs.length?table(['Replay',custom?'Your reference':'Reference','Whisper Base'],pairs):'<p>Use the pencil beside a line in Annotated to enter the exact words you heard. Your reference will appear next to the automatic draft here.</p>';
-
+ const pairs=rows.map((r,i)=>['<button class="mono" data-go="'+i+'">'+range(i)+'</button>',safe(r.pilot||'')||'—',safe(r.text)||'—',r.ref?(r.edited?'Edited reference':'Sample script')+'<br>'+safe(r.ref):'Use the pencil to add a reference']);
+ $('changes').innerHTML=rows.length?table(['Replay','StutterPilot ASR','Standard AI Transcript','Reference'],pairs):'<p>Drafts will appear here as the audio is processed.</p>';
+ for(const [i,tr] of [...$('changes').querySelectorAll('tbody tr')].entries()){
+    let r=rows[i];if(!r.ref)continue;
+    for(const [col,draft] of [[1,r.pilot],[2,r.text]]){
+       if(!draft)continue;
+       let match=compareText({ref:r.ref,text:draft});
+       if(match.includes('<mark>'))tr.cells[col].innerHTML+='<div class="comparison">Reference alignment<br>'+match+'</div>'
+    }
+ }
  $('marked').setAttribute('aria-pressed',reference);$('plain').setAttribute('aria-pressed',!reference);
  let count=0,events='';
  $('lines').innerHTML=rows.map((r,i)=>{
- let body=r.silent?'Near silence · review audio':(reference&&r.ref?r.ref:r.text)||'No draft text';
+ let body=r.silent?'Near silence · review audio':(reference?r.pilot:r.text)||(busy?'Drafting…':'No draft text');
  let chips=flagChips(r);
  if(flags(r).length){count+=flags(r).length;events+='<button class="evt" data-win="'+i+'" data-go="'+i+'"><span class="mono">'+range(i)+'</span><span class="tag">'+chips+'</span>'+icon('play')+'</button>'}
  return '<div class="line" data-win="'+i+'"><button data-go="'+i+'"><span class="time">'+clock(i*3)+'</span><span>'+safe(body)+(chips&&reference?'<br>'+chips:'')+'</span></button>'+(reference?'<button class="icon" data-edit="'+i+'" aria-label="Edit text at '+clock(3*i)+'">'+icon('edit')+'</button>':'')+'</div>'
  }).join('');
  $('events').innerHTML=events||'<div class="empty">'+(rows.length?'No event scores crossed their thresholds. Listen for anything the model missed.':'Waiting for audio analysis.')+'</div>';
  $('count').textContent=count+(count===1?' flag':' flags');
- $('lineNote').textContent=reference?(custom?'Draft text with window-level flags. Use the pencil to correct the text.':'Synthetic script with model flags. Select Whisper to compare the automatic draft.'):'Whisper Base · Automatic drafts may omit fillers, repetitions or other words.';
+ $('lineNote').innerHTML=reference?'Experimental StutterPilot ASR with independent V3 event flags. The pencil edits a separate reference. <a href="#audit">See model comparison</a>.':'Unadapted Whisper Base. Both systems may add or omit words. Compare with the audio and reference below.';
  $('export').disabled=!rows.length||busy;detail()
 }
 function select(i){selected=i;detail()}
@@ -89,7 +96,7 @@ $('wave').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();seek(au
 for(let id of ['marked','plain'])$(id).onclick=()=>{reference=id==='marked';show()};
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;
  if(b.dataset.go!==undefined){seek(+b.dataset.go*3,true);window.stopAt?.((+b.dataset.go+1)*3)}
- if(b.dataset.edit!==undefined){audio.pause();editing=+b.dataset.edit;let r=rows[editing];$('refText').value=r.ref||r.text;$('edit').showModal()}});
+ if(b.dataset.edit!==undefined){audio.pause();editing=+b.dataset.edit;let r=rows[editing];$('refText').value=r.ref||r.pilot||r.text;$('edit').showModal()}});
 $('apply').onclick=()=>{rows[editing].ref=$('refText').value.trim();rows[editing].edited=true;$('edit').close();show()};
 window.addEventListener('resize',draw);
 async function demo(){
@@ -122,7 +129,7 @@ $('start').onclick=async()=>{
  worker=new Worker('analyze.mjs',{type:'module'});
  worker.onerror=()=>end('Local analysis stopped. Try desktop Chrome with sufficient memory or load the sample.');
  worker.onmessage=e=>{let d=e.data;if(d.msg)message(d.msg);
- if(d.scores){rows=d.scores;show()}if(d.partial){rows[d.partial.index].text=d.partial.text;show()}
+ if(d.scores){rows=d.scores;show()}if(d.partial){rows[d.partial.index].text=d.partial.text;rows[d.partial.index].pilot=d.partial.pilot;show()}
  if(d.error)end((rows.length?'Detector completed. Transcript unavailable. ':'Model could not load. ')+d.error+' Check model access or load the sample.');
  if(d.rows){rows=d.rows.map((r,i)=>({...r,ref:rows[i]?.ref,edited:rows[i]?.edited}));end('Analysis complete. '+(samples.length%48000?'Final '+(samples.length%48000/16000).toFixed(2)+' s left unscored.':'Review the transcript against the audio.'))}};
  worker.postMessage({pcm:data,weights:[$('weights0').files[0],$('weights1').files[0]]})
@@ -130,8 +137,8 @@ $('start').onclick=async()=>{
 };
 $('export').onclick=()=>$('save').showModal();
 function download(json){
- let out=rows.map((r,i)=>({start_s:i*3,end_s:i*3+3,draft:r.text,reference:r.ref||null,edited:!!r.edited,flags:flags(r),scores:r.p?Object.fromEntries(names.map((n,k)=>[n,r.p[k]])):null}));
- let t=json?JSON.stringify({model:'StutterPilot V3 + Whisper Base',sample:!custom,thresholds:cuts,labels:names,unscored_tail_seconds:samples.length%48000/16000,windows:out},null,2):'StutterPilot | Suggested events within 3 s intervals. Research use only.\n'+out.map((r,i)=>range(i)+'   '+r.flags.map(n=>'['+n+']').join(' ')+' '+(r.reference||r.draft)+'\nWhisper: '+r.draft).join('\n\n');
+ let out=rows.map((r,i)=>({start_s:i*3,end_s:i*3+3,draft:r.text,stutterpilot_asr:r.pilot||'',reference:r.ref||null,edited:!!r.edited,flags:flags(r),scores:r.p?Object.fromEntries(names.map((n,k)=>[n,r.p[k]])):null}));
+ let t=json?JSON.stringify({model:'StutterPilot V3 detector + StutterPilot ASR pilot',draft_model:'Unadapted Whisper Base',sample:!custom,thresholds:cuts,labels:names,unscored_tail_seconds:samples.length%48000/16000,windows:out},null,2):'StutterPilot | Suggested events within 3 s intervals. Research use only.\n'+out.map((r,i)=>range(i)+'   '+r.flags.map(n=>'['+n+']').join(' ')+' '+'StutterPilot ASR: '+r.stutterpilot_asr+'\nStandard AI (Whisper Base): '+r.draft+'\nReference: '+(r.reference||'—')).join('\n\n');
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:json?'application/json':'text/plain'}));a.download='StutterPilot.'+(json?'json':'txt');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);$('save').close()
 }
 $('asText').onclick=()=>download(false);$('asJson').onclick=()=>download(true);
@@ -166,6 +173,8 @@ $('files').innerHTML=panel('Open the study',[
  ['Listening guide and methods','Practice sources, masking, acoustic features and tracker definitions.','Lab_guide.pdf','PDF'],
  ['Independent study kit','English and Persian offline counters, analysis code, V4 weights and evaluation on separate episodes.','StutterPilot_StudyKit.zip','ZIP'],
  ['Episode challenge','Aggregate scores and paired uncertainty for 300 clips from 100 additional episodes.','episode-check.json','JSON'],
+ ['StutterPilot ASR pilot','Paired word errors, repetition and filler results, extra patterns and 95% intervals.','comparison.json','JSON'],
+ ['Transcription model','Learned decoder weights, training and evaluation scripts, and reproducibility instructions.','StutterPilot_ASR.zip','ZIP'],
  ['Technical report','Two pages covering the experimental design, results and limitations.','StutterPilot_Report.pdf','PDF'],
  ['Reproducibility package','Python code, trained heads, model card, README and run instructions. No podcast recordings.','StutterPilot_Research.zip','ZIP'],
  ['Results snapshot','Per-event intervals, agreement, metadata groups and the paired Whisper audit.','StutterPilot_results.json','JSON'],
@@ -176,5 +185,35 @@ $('files').innerHTML=panel('Open the study',[
  ['Model card','Training, evaluation, known errors and intended use.',repo.replace('/tree/','/blob/')+'/MODEL_CARD.md','Read'],
  ['Run locally','Instructions for the complete research pipeline.',repo.replace('/tree/','/blob/')+'/README.md','README']
  ].map(([a,b,c,d])=>'<div class="asset"><div><h3>'+a+'</h3><p>'+b+'</p></div><a class="filelink" href="'+c+'" '+(d==='ZIP'||d==='SHA-256'?'download':'target="_blank" rel="noopener"')+'>'+d+(['GitHub','Read','README'].includes(d)?icon('code'):icon('down'))+'</a></div>').join(''))+
- panel('Sources and privacy','<p><a href="https://github.com/apple/ml-stuttering-events-dataset">SEP-28k</a> · <a href="https://github.com/th-nuernberg/ml-stuttering-events-dataset-extended">SEP-28k-E</a> · <a href="https://github.com/aimpowered/stuttered-speech-benchmark">AImpower</a> · <a href="https://huggingface.co/microsoft/wavlm-base-plus">WavLM Base+</a> · <a href="https://huggingface.co/openai/whisper-base">Whisper Base</a> · <a href="https://huggingface.co/openai/whisper-small">Whisper Small</a></p><p>The sample is generated with Flite (SLT) to demonstrate the controls. Research results come from English podcast clips. The lab uses the V3 detector and Whisper Base. Public model weights are requested from Hugging Face for your own audio. Your recording and transcript stay in this tab. Reloading clears your review. Downloaded exports remain on your device.</p><p class="meta">Web runtime: <a href="ONNX-LICENSE.txt">ONNX Runtime Web</a> · Typeface: <a href="FONT-LICENSE.txt">Plus Jakarta Sans</a></p>');
+ panel('Sources and privacy','<p><a href="https://github.com/apple/ml-stuttering-events-dataset">SEP-28k</a> · <a href="https://github.com/th-nuernberg/ml-stuttering-events-dataset-extended">SEP-28k-E</a> · <a href="https://github.com/aimpowered/stuttered-speech-benchmark">AImpower</a> · <a href="https://huggingface.co/microsoft/wavlm-base-plus">WavLM Base+</a> · <a href="https://huggingface.co/openai/whisper-base">Whisper Base</a> · <a href="https://huggingface.co/openai/whisper-small">Whisper Small</a></p><p>The sample is generated with Flite (SLT) to demonstrate the controls. Research results come from English podcast clips. The lab uses the V3 detector and the StutterPilot ASR pilot, adapted from Whisper Base. The unmodified baseline is shown for comparison. Public model weights are requested from Hugging Face for your own audio. Your recording and transcript stay in this tab. Reloading clears your review. Downloaded exports remain on your device.</p><p class="meta">Web runtime: <a href="ONNX-LICENSE.txt">ONNX Runtime Web</a> · Typeface: <a href="FONT-LICENSE.txt">Plus Jakarta Sans</a></p>');
 fetch('StutterPilot_results.json').then(r=>r.json()).then(research).catch(()=>{$('auditContent').textContent=$('resultContent').textContent='Results could not load. Reload the page or download the results file.'});
+
+async function transcriptionStudy(){
+ const host=$('pairedASR');
+ try{
+  const response=await fetch('./comparison.json');
+  if(!response.ok)throw Error();
+  const {metrics:m}=await response.json();
+  host.innerHTML=panel('StutterPilot ASR vs. standard transcription',
+    '<p>We trained a small decoder adapter on 555 literal English transcripts and selected the training epoch on 23 development clips. Both systems then transcribed the same 64 clips from 28 other episodes. Switch views to compare the two drafts across the study.</p>'+
+    tabs('asrView',['Word errors','Patterns kept','Extra patterns','Deletions'])+
+    '<div id="asrPlot" aria-live="polite"></div><p class="meta">Exploratory AImpower subset. We used this collection in an earlier audit. Brackets show paired 95% intervals for the difference in percentage points, resampling episodes 10,000 times. The small target groups limit generalization.</p>'+
+    '<p><a href="#lab">Try both models</a> · <a href="comparison.json" target="_blank" rel="noopener">Full results</a> · <a href="'+repo+'/verbatim" target="_blank" rel="noopener">Methods &amp; weights</a></p>');
+  let pct=x=>(100*x).toFixed(1)+'%',pt=x=>(x>0?'+':'')+(100*x).toFixed(1).replace('-','−');
+  let group=(key,title)=>{
+   let a=m[key];
+   return '<div class="measure"><h3>'+title+'</h3>'+['adapted','base'].map((k,i)=>
+     '<div class="asrBar"><span>'+(i?'Whisper Base':'StutterPilot ASR')+'</span><div><i style="width:'+Math.min(100,a[k][0]*100)+'%"></i></div><strong>'+pct(a[k][0])+'</strong><small>'+a[k+'_count']+' / '+a.n+'</small></div>'
+   ).join('')+'<div class="meta">StutterPilot minus baseline · '+pt(a.delta[0])+' points ['+pt(a.delta[1])+', '+pt(a.delta[2])+']</div></div>'
+  };
+  switcher('asrView',i=>{
+    let suffix=['','_kept','_extra','_deletion'][i];
+    let note=['Lower is better. We counted substitutions, insertions and deletions across 330 reference words. The interval includes zero, so the word error advantage is uncertain.',
+      'Higher is better. We checked for um or uh anywhere in the draft and for the first repeated word or phrase occurring twice together. These are clip counts, not counts of every event.',
+      'Lower is better. These clips lacked the target pattern in the literal reference. Zero observed cases cannot rule out future errors.',
+      'Lower is better. A missing pattern counts only if every optimal word alignment requires deleting the filler or one complete repeated unit. A substitution alone does not qualify.'][i];
+    $('asrPlot').innerHTML=(i?group('filler'+suffix,'Fillers · um / uh')+group('repeat'+suffix,'Word or phrase repetitions'):group('wer','Word error rate'))+'<p>'+note+'</p>'
+  })
+ }catch{host.innerHTML=panel('StutterPilot ASR','<p><a href="comparison.json">Open the paired model comparison</a></p>')}
+}
+transcriptionStudy();
