@@ -23,6 +23,16 @@ self.onmessage=async e=>{
  local=e.data.weights;let pcm=e.data.pcm,rows=[],count=Math.floor(pcm.length/48000);
  let feed=i=>({audio:new ort.Tensor('float32',pcm.slice(i*48000,(i+1)*48000),[1,48000])});
  let detector=await session('speech','weights.bin',await weights(0));
+ if(e.data.explain){
+    let raw=feed(0).audio.data, measure=async x=>Array.from((await detector.run({audio:new ort.Tensor('float32',x,[1,48000])})).events.data);
+    let full=await measure(raw),diff=[];
+    for(let k=0;k<10;k++){
+      status('Checking slice '+(k+1)+' of 10');
+      let x=raw.slice();x.fill(0,k*4800,(k+1)*4800);
+      let masked=await measure(x);diff.push(full.map((v,j)=>v-masked[j]));
+    }
+    await detector.release();postMessage({diff});return
+ }
  for(let i=0;i<count;i++){
    status('Checking window '+(i+1)+' of '+count);
    let f=feed(i),x=f.audio.data,mu=x.reduce((a,b)=>a+b,0)/x.length,silent=Math.sqrt(x.reduce((a,b)=>a+(b-mu)**2,0)/x.length)<1/32768;
@@ -43,7 +53,7 @@ self.onmessage=async e=>{
      let best=0;for(let k=1;k<v.length;k++)if(v[k]>v[best])best=k;
      scores.dispose();if(best>=50257)break;ids.push(best)
    }
-   kv.dispose();rows[i].text=ids.slice(4).map(k=>lex[k]).join('').trim()
+   kv.dispose();rows[i].text=ids.slice(4).map(k=>lex[k]).join('').trim();postMessage({partial:{index:i,text:rows[i].text}})
  }
  await encoder.release();await decoder.release();postMessage({rows})
  }catch(err){postMessage({error:err.message||'Analysis could not finish.'})}

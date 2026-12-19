@@ -6,6 +6,10 @@
 
 [Report · PDF](docs/StutterPilot_Report.pdf) · [Results · JSON](results/StutterPilot_results.json) · [SHA-256](results/SHA256SUMS) · [Model card](MODEL_CARD.md) · [Protocol](PLAN.md) · [Web code](web/)
 
+[Listening challenge](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#challenge) · [Session tracker](https://stutterpilot-speech.affectionateglass16.chatgpt.site/#tracker) · [Lab guide](docs/Lab_guide.pdf) · [Offline study kit](https://stutterpilot-speech.affectionateglass16.chatgpt.site/StutterPilot_StudyKit.zip)
+
+Try ten selected podcast windows before revealing the detector and majority labels. In the lab, record a short English sample, inspect pitch and level, or mute a 300 ms slice to see how the detector responds. Session summaries stay in the browser until exported. A separate comparison on 100 additional episodes gave inconclusive evidence of an overall gain with V4 and more false block alarms. The interactive lab still uses V3. The episode comparison does not establish external clinical validity.
+
 ## December 2026 research release
 
 | Held-out result | Estimate | 95% interval |

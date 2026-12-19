@@ -8,7 +8,7 @@ $('guide').innerHTML=names.map((n,i)=>'<p><b>'+n+'</b> '+notes[i]+'</p>').join('
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':'),range=i=>clock(i*3)+' – '+clock(i*3+3);
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 let rows=[],samples=new Float32Array(),selected=0,reference=true,loop=false,userFile=null,worker=null,custom=false,busy=false,pending=null,editing=0,bl='',frames=0;
-function navigate(){let key=location.hash.slice(1);if(!['lab','results','audit','library'].includes(key))key='lab';
+function navigate(){let key=location.hash.slice(1);if(!['lab','results','audit','library','challenge','tracker'].includes(key))key='lab';
 document.querySelectorAll('main>section').forEach(o=>o.hidden=o.id!==key);document.querySelectorAll('nav a').forEach(o=>{o.classList.toggle('active',o.hash==='#'+key);if(o.hash==='#'+key)o.setAttribute('aria-current','page');else o.removeAttribute('aria-current')});if(key!=='lab')audio.pause();else requestAnimationFrame(draw);scrollTo(0,0)}
 window.addEventListener('hashchange',navigate);navigate();
 function message(s){$('status').textContent=s;$('status').hidden=!s}
@@ -18,20 +18,21 @@ function draw(){
  let box=$('wave'),c=$('signal'),w=box.clientWidth,h=box.clientHeight,dpr=window.devicePixelRatio||1;
  if(!w||!samples.length)return;
  c.width=w*dpr;c.height=h*dpr;let g=c.getContext('2d');g.scale(dpr,dpr);
- const dur=samples.length/16000,step=3*w/dur,mid=h/2;
- rows.forEach((r,i)=>{g.fillStyle=i===selected?'#e6e3ff':flags(r).length?'#f0eeff':'#f5f7fb';g.fillRect(i*step,0,step-1,h);
- g.fillStyle='#fff';g.fillRect((i+1)*step-1,0,2,h)});
+ if(window.plotFeatures?.(g,w,h))return; const dur=samples.length/16000,step=3*w/dur,mid=h/2;
+ rows.forEach((r,i)=>{g.fillStyle=i===selected?'#343462':flags(r).length?'#282947':'#1d233d';g.fillRect(i*step,0,step-1,h);
+ g.fillStyle='#11162b';g.fillRect((i+1)*step-1,0,2,h)});
  let bins=Math.max(1,Math.floor(w/3.3)),chunk=Math.ceil(samples.length/bins);
  for(let j=0;j<bins;j++){
   let max=0;for(let k=chunk*j;k<Math.min(samples.length,chunk*(j+1));k++)max=Math.max(max,Math.abs(samples[k]));
   let x=w*(j+.5)/bins,i=Math.floor(x/step),f=rows[i]&&flags(rows[i]).length;
   let a=Math.min(h*.43,Math.max(1,Math.pow(max,.57)*h*.57));
-  g.strokeStyle=f?'#5948de':i===selected?'#6656db':'#8e9dbb';g.beginPath();g.lineWidth=2.15;g.lineCap='round';g.moveTo(x,mid-a);g.lineTo(x,mid+a);g.stroke()
+  g.strokeStyle=f?'#b6a8ff':i===selected?'#a0ece3':'#80b3c8';g.beginPath();g.lineWidth=2.15;g.lineCap='round';g.moveTo(x,mid-a);g.lineTo(x,mid+a);g.stroke()
  }
- rows.forEach((r,i)=>{if(flags(r).length){g.fillStyle='#5948de';g.fillRect(i*step,h-4,step-1,4)}});
+ rows.forEach((r,i)=>{if(flags(r).length){g.fillStyle='#b6a8ff';g.fillRect(i*step,h-4,step-1,4)}});
  let nt=Math.min(6,Math.ceil(dur/3));$('ticks').innerHTML=Array.from({length:nt+1},(_,i)=>'<span>'+clock(i*dur/nt)+'</span>').join('');
 }
 function detail(){
+ window.updateInspector?.();
  let r=rows[selected];$('range').textContent=r?range(selected):'Unscored';
  $('scores').innerHTML=r&&r.p?r.p.map((s,j)=>'<div class="sc" title="Threshold '+cuts[j]+'"><span>'+names[j]+'</span><span class="track" style="--limit:'+cuts[j]*100+'%"><i style="width:'+100*s+'%;background:'+(s>=cuts[j]?'#5948de':'#a7b5cd')+'"></i></span><b>'+s.toFixed(2)+'</b></div>').join(''):'<p class="meta">No score for this interval.</p>';
  document.querySelectorAll('[data-win]').forEach(e=>e.classList.toggle('on',+e.dataset.win===selected));draw()
@@ -68,6 +69,7 @@ function show(){
 }
 function select(i){selected=i;detail()}
 function tick(){
+ window.clipEnd?.();
  let s=audio.currentTime,d=samples.length/16000||15;
  if(loop&&rows[selected]&&s>=(selected+1)*3-.015){audio.currentTime=selected*3;s=selected*3}
  else if(!loop&&rows.length&&s<d-.01&&Math.floor(s/3)!==selected)select(Math.floor(s/3));
@@ -75,7 +77,7 @@ function tick(){
 }
 function frame(){tick();if(!audio.paused)frames=requestAnimationFrame(frame)}
 function play(){audio.playbackRate=+$('speed').value;audio.play().catch(()=>message('Audio could not play. Try a WAV file.'))}
-function seek(t,go=false){if(!samples.length)return;audio.currentTime=Math.max(0,Math.min(samples.length/16000-.01,t));select(Math.floor(audio.currentTime/3));tick();if(go)play()}
+function seek(t,go=false){window.stopAt?.(null);if(!samples.length)return;audio.currentTime=Math.max(0,Math.min(samples.length/16000-.01,t));select(Math.floor(audio.currentTime/3));tick();if(go)play()}
 audio.onplay=()=>{$('play').innerHTML=icon('pause');$('play').setAttribute('aria-label','Pause');cancelAnimationFrame(frames);frame()};
 audio.onpause=()=>{$('play').innerHTML=icon('play');$('play').setAttribute('aria-label','Play');cancelAnimationFrame(frames);tick()};
 audio.onended=()=>{if(loop){seek(selected*3,true)}else{audio.currentTime=0;select(0);tick()}};
@@ -86,12 +88,12 @@ $('wave').onclick=e=>seek((e.clientX-$('wave').getBoundingClientRect().left)/$('
 $('wave').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();seek(audio.currentTime+(['ArrowRight','ArrowUp'].includes(e.key)?1:-1))}};
 for(let id of ['marked','plain'])$(id).onclick=()=>{reference=id==='marked';show()};
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;
- if(b.dataset.go!==undefined)seek(+b.dataset.go*3,true);
+ if(b.dataset.go!==undefined){seek(+b.dataset.go*3,true);window.stopAt?.((+b.dataset.go+1)*3)}
  if(b.dataset.edit!==undefined){audio.pause();editing=+b.dataset.edit;let r=rows[editing];$('refText').value=r.ref||r.text;$('edit').showModal()}});
 $('apply').onclick=()=>{rows[editing].ref=$('refText').value.trim();rows[editing].edited=true;$('edit').close();show()};
 window.addEventListener('resize',draw);
 async function demo(){
- if(worker){worker.terminate();worker=null}
+ if(worker){worker.terminate();worker=null}window.resetLab?.();
  busy=false;custom=false;reference=true;loop=false;$('loop').setAttribute('aria-pressed','false');$('sample').hidden=true;
  $('title').textContent='On the way to the station';$('detail').textContent='Synthetic sample · English · 15 seconds';
  audio.pause();if(bl)URL.revokeObjectURL(bl);audio.src='sample.wav';
@@ -102,6 +104,7 @@ demo().catch(()=>message('Reload to fetch the sample, or choose an audio file.')
 $('pick').onclick=()=>{audio.pause();$('file').value='';choose(null);$('upload').showModal()};
 function choose(f){pending=f;$('problem').textContent=f&&f.size>25000000?'Please use a file under 25 MB.':'';$('filename').textContent=f?f.name:'Choose a file or drop it here';$('start').disabled=!f||f.size>25000000}
 $('file').onchange=e=>choose(e.target.files[0]);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();choose(e.dataTransfer.files[0])};$('cancel').onclick=()=>$('upload').close();
+$('upload').addEventListener('close',()=>{if(!$('upload').open){pending=null;$('file').value=''}});
 $('useExample').onclick=async()=>{try{choose(new File([await (await fetch('sample.wav')).blob()],'Station.wav',{type:'audio/wav'}))}catch{$('problem').textContent='Reload to retrieve the sample.'}};
 $('start').onclick=async()=>{
  $('start').disabled=true;
@@ -111,7 +114,7 @@ $('start').onclick=async()=>{
  const data=new Float32Array(buffer.length);
  for(let j=0;j<buffer.numberOfChannels;j++){let ch=buffer.getChannelData(j);for(let i=0;i<data.length;i++)data[i]+=ch[i]/buffer.numberOfChannels}
  if(!$('upload').open)return;
- if(worker)worker.terminate();loop=false;$('loop').setAttribute('aria-pressed','false');audio.pause();if(bl)URL.revokeObjectURL(bl);
+ if(worker)worker.terminate();window.resetLab?.();loop=false;$('loop').setAttribute('aria-pressed','false');audio.pause();if(bl)URL.revokeObjectURL(bl);
  audio.src=bl=URL.createObjectURL(file);$('upload').close();custom=true;busy=true;reference=true;rows=[];samples=data;selected=0;
  $('sample').hidden=false;$('title').textContent=file.name;$('detail').textContent='This browser · '+buffer.duration.toFixed(2)+' seconds';show();tick();
  message('Preparing local analysis…');
@@ -119,7 +122,7 @@ $('start').onclick=async()=>{
  worker=new Worker('analyze.mjs',{type:'module'});
  worker.onerror=()=>end('Local analysis stopped. Try desktop Chrome with sufficient memory or load the sample.');
  worker.onmessage=e=>{let d=e.data;if(d.msg)message(d.msg);
- if(d.scores){rows=d.scores;show()}
+ if(d.scores){rows=d.scores;show()}if(d.partial){rows[d.partial.index].text=d.partial.text;show()}
  if(d.error)end((rows.length?'Detector completed. Transcript unavailable. ':'Model could not load. ')+d.error+' Check model access or load the sample.');
  if(d.rows){rows=d.rows.map((r,i)=>({...r,ref:rows[i]?.ref,edited:rows[i]?.edited}));end('Analysis complete. '+(samples.length%48000?'Final '+(samples.length%48000/16000).toFixed(2)+' s left unscored.':'Review the transcript against the audio.'))}};
  worker.postMessage({pcm:data,weights:[$('weights0').files[0],$('weights1').files[0]]})
@@ -150,7 +153,7 @@ function research(data){
  let d=data.asr[name].find(x=>x.kind===k&&x.endpoint===(i?'lost':'certain_deletion'));row.push(d.count+'% ['+(100*d.lo).toFixed(1)+', '+(100*d.hi).toFixed(1)+']')}out.push(row)}
  $('auditTable').innerHTML=table(['Target','Base · 95% CI','Small · 95% CI'],out);
  $('interpret').textContent=i?'The target repeated sequence was absent, or the draft contained neither “um” nor “uh”. Rewording and substitutions can also cause a mismatch.':'A conservative count. The pattern was missing and every minimum-edit alignment required deleting the filler or a complete copy of the repeated unit.'});
- let sys=data.detection;
+ window.dispatchEvent(new Event('auditReady'));let sys=data.detection;
  $('resultContent').innerHTML=panel('Agreement by guest','<p>For each of 40 inferred guests with at least eight clips, we compared the percentage of clips flagged by the model with the percentage flagged by a majority of listeners. Filler-only clips did not count toward either rate.</p>'+img('Figure_1_Agreement','Guest-level scatter and Bland–Altman plot. ICC 0.688, mean difference −3.1 points.')+'<p><b>ICC(A,1) 0.688</b> (95% CI 0.492–0.804). The average difference was −3.1 percentage points. The limits of agreement ranged from −29.8 to +23.6 points. A single guest’s estimate can differ substantially from the listener rate.</p><p class="meta">This secondary analysis uses binary flags. The original prespecified analysis averaged calibrated scores, with ICC 0.653 [0.469, 0.796]. Neither rate counts syllables.</p>')+
  panel('Which events were easiest to identify?',tabs('group',['Overall','Female','Male'])+'<p id="cohort"></p><div id="eventTable"></div><p class="meta">AP is average precision across thresholds. F1 balances precision and recall at the chosen cutoff. Brackets show 95% intervals from episode resampling. Groups use dataset metadata. Differences do not establish fairness or describe gender identity.</p>')+
  panel('Detector comparison',table(['Model','Macro-F1 · 95% CI','Macro-AP · 95% CI'],Object.entries(sys).map(([k,g])=>[({'WavLM':'WavLM Base+ · layer mix','mfcc':'MFCC · logistic','wav2vec':'wav2vec 2.0 · limited probe'})[k]||k,scoreCI(g.all.events.macro.F1),scoreCI(g.all.events.macro.AP)]))+'<p>The frozen WavLM encoder used a learned weighted layer mix. The head trained on 4,202 clips across three seeds. Threshold selection used 295 development clips. MFCC used the same splits. The frozen wav2vec 2.0 probe used only 400 training and 120 development clips, so it is a lower-budget comparison.</p><p class="meta">The original detector was sealed before its test. MFCC and wav2vec comparisons were added later. The model missed 52 of 69 majority-positive block clips.</p>')+
@@ -160,6 +163,9 @@ function research(data){
  switcher('vote',i=>{$('voteTable').innerHTML=table(['Event','Human vs human','Model vs human'],data.event_order.map((key,j)=>[names[j],...(i?['human_pair','model_human']:['human_positive','model_positive']).map(k=>{let r=data.vote_agreement.find(a=>a.event===key&&a.statistic===k);return scoreCI([r.estimate,r.lo,r.hi])})]))})
 }
 $('files').innerHTML=panel('Open the study',[
+ ['Listening guide and methods','Practice sources, masking, acoustic features and tracker definitions.','Lab_guide.pdf','PDF'],
+ ['Independent study kit','English and Persian offline counters, analysis code, V4 weights and evaluation on separate episodes.','StutterPilot_StudyKit.zip','ZIP'],
+ ['Episode challenge','Aggregate scores and paired uncertainty for 300 clips from 100 additional episodes.','episode-check.json','JSON'],
  ['Technical report','Two pages covering the experimental design, results and limitations.','StutterPilot_Report.pdf','PDF'],
  ['Reproducibility package','Python code, trained heads, model card, README and run instructions. No podcast recordings.','StutterPilot_Research.zip','ZIP'],
  ['Results snapshot','Per-event intervals, agreement, metadata groups and the paired Whisper audit.','StutterPilot_results.json','JSON'],
